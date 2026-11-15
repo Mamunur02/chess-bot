@@ -991,11 +991,26 @@ def run_pretraining(args: argparse.Namespace) -> dict[str, Any]:
         timing.switch("setup")
         boards = [chess.Board(str(row["fen"])) for row in rows]
         labels = []
+        preparation_progress: dict[str, Any] = {
+            "labeling": {"attempted": 0, "completed": 0, "total": len(boards)},
+            "training_encoding": {
+                "attempted": 0, "completed": 0, "total": TRAINING_COUNT
+            },
+            "validation_encoding": {
+                "attempted": 0, "completed": 0, "total": VALIDATION_COUNT
+            },
+            "active_stage": "labeling",
+        }
+        result["pretraining_progress"] = preparation_progress
         timing.switch("labeling")
         for board in boards:
             if deadline():
                 raise TimeoutError("calibration deadline exceeded while labeling")
+            preparation_progress["labeling"]["attempted"] += 1
             labels.append(-float(evaluate_reference(board, table).value))
+            preparation_progress["labeling"]["completed"] += 1
+            if deadline():
+                raise TimeoutError("calibration deadline exceeded while labeling")
         timing.switch("setup")
         training = list(zip(boards[:1600], labels[:1600], strict=True))
         validation = list(zip(boards[1600:], labels[1600:], strict=True))
@@ -1009,10 +1024,35 @@ def run_pretraining(args: argparse.Namespace) -> dict[str, Any]:
         ]
         timing.switch("encoding")
         t = time.perf_counter()
-        train_x = [encode_board(board, not board.turn) for board, _ in train_pairs]
-        validation_x = [
-            encode_board(board, not board.turn) for board, _ in validation_pairs
-        ]
+        train_x = []
+        preparation_progress["active_stage"] = "training_encoding"
+        for board, _ in train_pairs:
+            if deadline():
+                raise TimeoutError(
+                    "calibration deadline exceeded while training encoding"
+                )
+            preparation_progress["training_encoding"]["attempted"] += 1
+            train_x.append(encode_board(board, not board.turn))
+            preparation_progress["training_encoding"]["completed"] += 1
+            if deadline():
+                raise TimeoutError(
+                    "calibration deadline exceeded while training encoding"
+                )
+        validation_x = []
+        preparation_progress["active_stage"] = "validation_encoding"
+        for board, _ in validation_pairs:
+            if deadline():
+                raise TimeoutError(
+                    "calibration deadline exceeded while validation encoding"
+                )
+            preparation_progress["validation_encoding"]["attempted"] += 1
+            validation_x.append(encode_board(board, not board.turn))
+            preparation_progress["validation_encoding"]["completed"] += 1
+            if deadline():
+                raise TimeoutError(
+                    "calibration deadline exceeded while validation encoding"
+                )
+        preparation_progress["active_stage"] = None
         encoding_seconds = time.perf_counter() - t
         train_y = [label for _, label in train_pairs]
         validation_y = [label for _, label in validation_pairs]

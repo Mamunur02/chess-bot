@@ -1,3 +1,76 @@
+# Reviewed labeling/encoding checkpoint: 15 November 2026
+
+STOP new work for usage reserve. Latest14% five-hour /66% weekly remaining,
+after98/79,77/75,56/72,42/70,33/69. Consumption accelerated during review/checks;
+no reset credits used. No experiments, pilot restart, final-label access or paid
+resources. Whole runner remains UNAPPROVED for measurements.
+
+Actual gpt-6-astra planned deadline work; root bounded this slice to labeling and
+encoding only. Actual gpt-6-luna implemented scripts/run_endgame_calibration.py
+and tests/test_endgame_calibration.py. Same-order per-item pre/post checks retain
+successful final items before deadline exit. Additive pretraining_progress tracks
+attempted/completed/total labeling and both encoding splits. Existing epoch/final
+writes publish progress; no per-row durable writes. In-memory partial_manifest
+is not guaranteed recovery. Original errors, timing ledger and game deltas remain.
+Root caught callback-name collision and malformed short-row test split/counts;
+Luna corrected them before verification. Astra found no blocker and approved ONLY
+this bounded slice for commit, without running tests. Optional suggested coverage:
+assert active_stage/totals and successful preparation active_stage=None explicitly.
+
+Observed exit0: full default528 passed10 skipped20.50s (elevated Windows UCI),
+artifacts/pytest-label-encode-full-20261115; optional neural/interaction/targets/
+pilot/evaluation/calibration170 passed31.18s, artifacts/pytest-label-encode-neural-
+20261115. Ruff . passed; combined mypy src plus pilot/calibration passed50 files.
+Luna reported focused79 passed5 skipped and focused Ruff passed. Full suites
+include all final code/tests. Tests overlapped; durations are NOT calibration.
+Whitespace check passed. No Python/uv process appeared after test completion.
+Initial bare Git ownership failures preserved; command-scoped safe.directory works.
+
+Starting HEAD959fffd, branch codex/opponent-dependence; origin existing GitHub
+Mamunur02/chess-bot. Five protected documents excluded. Initial hash audit matched
+all five documents, pilot/four checkpoints, development, acquisition/eight tables.
+Audit/backups: artifacts/calibration-repair-20261115/. No other artifact modified.
+Commit/push follows; inspect actual Git log/status for outcome. Both agents finished.
+
+Resume usage FIRST,13 November handover and its full prior context, this newest
+checkpoint, actual Git/process/artifacts. Next smallest task: cooperative setup
+boundaries and loader progress/deadlines; then trainer tensor/batch boundaries and
+partial progress. Keep nonpreemptible operations disclosed. Remaining provenance
+(command-scoped safe.directory, complete pilot status, resolved configs/hardware/
+hashes/source/seeds/surrogate), FOUR checkpoint rejection paths, development/
+acquisition mismatches, paired RNG/balanced colours and per-game timing/deadline/
+interruption regressions still required. Whole-runner review BEFORE isolated
+development evaluation/full-size pretraining timing, complete projection/gate,
+remaining reviewed orchestration/core execution. Preserve all five seeds/cadence.
+No model saves performed by runners. Today15 November;8 November gate and9-12 core
+window missed,18 November completion unestablished. No replacement deadline;
+reserve TWO FULL reporting/reproducibility days AFTER execution AND analysis.
+
+# Active deadline/progress continuation: 15 November 2026
+
+Usage checked FIRST: 98% five-hour /79% weekly remaining; after full required
+context77/75. No reset credits used. HEAD959fffd matches local origin tracking
+on codex/opponent-dependence. Exactly five protected document changes remain.
+Initial bare Git commands failed ownership checks; command-scoped safe.directory
+works. No Python/uv process appeared at initial inspection. All required handovers,
+guide, status, protocol, implementation, literature, pilot summaries and checkpoint
+(newest first) read. Protected documents, pilot/four checkpoints, development JSONL,
+acquisition/eight tables match saved hashes. Loader not rerun. Audit and backups:
+artifacts/calibration-repair-20261115/. Pilot/final labels untouched.
+
+Actual gpt-6-astra is doing narrow read-only planning for runner setup boundaries,
+labeling/encoding deadlines and partial progress. No implementation yet at this
+entry. Whole runner remains UNAPPROVED for measurements. No calibration, resource
+projection/gate, core execution or paid resources. Inspect actual agents/Git before
+resuming; this active entry is not completion evidence.
+
+Today15 November:8 November gate and9-12 November core window missed;18 November
+completion not established. No replacement external deadline. Keep completion
+uncommitted until measured gates/execution/analysis; preserve TWO FULL reporting/
+reproducibility days afterward. Next implement/test/review a bounded deadline slice,
+then remaining provenance/hash/pairing/per-game regressions and whole-runner review
+before isolated calibration, complete resource gate and remaining roadmap.
+
 # Documentation handover: 13 November 2026
 
 Read docs/research/new-chat-handover-20261113.md IN FULL, then10 November and

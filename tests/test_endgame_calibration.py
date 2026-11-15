@@ -1362,3 +1362,169 @@ def test_real_pretrainer_phase_failure_survives_secondary_errors(
     assert wall["elapsed_seconds"] == sum(expected.values()) == now
     assert wall["boundary"] == "post-final-write-attempt"
     assert table.closed == 1
+
+
+@pytest.mark.parametrize(
+    ("stage", "label_count", "train_count", "validation_count", "expected"),
+    [
+        ("labeling", 2000, 2, 2, (2000, 2000, 0, 0)),
+        ("training_encoding", 2000, 2, 2, (2000, 2000, 1, 0)),
+        ("validation_encoding", 2000, 1, 2, (2000, 2000, 1, 2)),
+    ],
+)
+def test_pretraining_deadlines_keep_additive_row_progress(
+    runner_setup,
+    monkeypatch,
+    stage,
+    label_count,
+    train_count,
+    validation_count,
+    expected,
+):
+    args, table, neural, _ = runner_setup
+    pilot = calibration._pilot_module()
+    rows = pilot._load_development(None)[0][:label_count]
+    monkeypatch.setattr(pilot, "_load_development", lambda _: (rows, "data"))
+    monkeypatch.setattr(calibration, "TRAINING_COUNT", train_count)
+    monkeypatch.setattr(calibration, "VALIDATION_COUNT", validation_count)
+    completed = {"labeling": 0, "training_encoding": 0, "validation_encoding": 0}
+    original_label = calibration.evaluate_reference
+    original_encode = calibration.encode_board
+
+    def label(*args):
+        value = original_label(*args)
+        completed["labeling"] += 1
+        return value
+
+    def encode(board, learner):
+        value = original_encode(board, learner)
+        active = (
+            "training_encoding"
+            if completed["training_encoding"] < train_count
+            else "validation_encoding"
+        )
+        completed[active] += 1
+        return value
+
+    def deadline():
+        return (
+            stage == "labeling" and completed["labeling"] == label_count
+        ) or (
+            stage == "training_encoding" and completed["training_encoding"] == 1
+        ) or (
+            stage == "validation_encoding"
+            and completed["validation_encoding"] == validation_count
+        )
+
+    monkeypatch.setattr(calibration, "evaluate_reference", label)
+    monkeypatch.setattr(calibration, "encode_board", encode)
+    monkeypatch.setattr(calibration, "_deadline", lambda *_: deadline)
+    monkeypatch.setattr(
+        neural,
+        "pretrain",
+        lambda *_a, **_k: pytest.fail("trained after deadline"),
+    )
+    monkeypatch.setattr(
+        neural, "ValueNetwork", lambda **_k: pytest.fail("model built after deadline")
+    )
+    result = calibration.run_pretraining(args)
+    assert result["status"] == "deadline"
+    progress = result["pretraining_progress"]
+    observed = (
+        progress["labeling"]["attempted"],
+        progress["labeling"]["completed"],
+        progress["training_encoding"]["completed"],
+        progress["validation_encoding"]["completed"],
+    )
+    assert observed == expected
+    assert progress["labeling"]["attempted"] == progress["labeling"]["completed"]
+    assert (
+        progress["training_encoding"]["attempted"]
+        == progress["training_encoding"]["completed"]
+    )
+    assert (
+        progress["validation_encoding"]["attempted"]
+        == progress["validation_encoding"]["completed"]
+    )
+    assert result["scales"] == []
+    saved = json.loads((args.output_dir / "calibration.json").read_text())
+    assert saved["pretraining_progress"] == progress
+    assert saved["status"] == "deadline"
+    assert table.closed == 1
+
+
+@pytest.mark.parametrize(
+    "stage", ["labeling", "training_encoding", "validation_encoding"]
+)
+@pytest.mark.parametrize("error_kind", [ValueError, KeyboardInterrupt])
+def test_pretraining_row_failure_preserves_partial_counts_and_error(
+    runner_setup, monkeypatch, stage, error_kind
+):
+    args, table, neural, _ = runner_setup
+    original = error_kind("row operation failed")
+    cleanup = RuntimeError("cleanup failed")
+    persistence = OSError("final persistence failed")
+    monkeypatch.setattr(calibration, "_deadline", lambda *_: lambda: False)
+    monkeypatch.setattr(calibration, "TRAINING_COUNT", 2)
+    monkeypatch.setattr(calibration, "VALIDATION_COUNT", 2)
+    calls = 0
+
+    def fail(*_args):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise original
+        return SimpleNamespace(value=0)
+
+    if stage == "labeling":
+        monkeypatch.setattr(calibration, "evaluate_reference", fail)
+    else:
+        encode_calls = 0
+
+        def encode(*_args):
+            nonlocal encode_calls
+            encode_calls += 1
+            target = 2 if stage == "training_encoding" else 4
+            if encode_calls == target:
+                raise original
+            return object()
+
+        monkeypatch.setattr(calibration, "encode_board", encode)
+    neural.pretrain = lambda *_a, **_k: pytest.fail("trained after encoding failure")
+
+    def close():
+        table.closed += 1
+        raise cleanup
+
+    table.close = close
+    atomic = calibration._atomic_json
+
+    def write(path, value):
+        if value.get("wall_time", {}).get("boundary") == "pre-final-write":
+            raise persistence
+        atomic(path, value)
+
+    monkeypatch.setattr(calibration, "_atomic_json", write)
+    with pytest.raises(error_kind) as raised:
+        calibration.run_pretraining(args)
+    assert raised.value is original
+    progress = original.partial_manifest["pretraining_progress"]
+    expected = (
+        (2, 1, 0, 0, 0, 0)
+        if stage == "labeling"
+        else (2000, 2000, 2, 1, 0, 0)
+        if stage == "training_encoding"
+        else (2000, 2000, 2, 2, 2, 1)
+    )
+    assert (
+        progress["labeling"]["attempted"],
+        progress["labeling"]["completed"],
+        progress["training_encoding"]["attempted"],
+        progress["training_encoding"]["completed"],
+        progress["validation_encoding"]["attempted"],
+        progress["validation_encoding"]["completed"],
+    ) == expected
+    assert original.cleanup_error is cleanup
+    assert original.persistence_error is persistence
+    assert original.partial_manifest["scales"] == []
+    assert table.closed == 1
