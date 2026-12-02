@@ -1,3 +1,48 @@
+# Early usage checkpoint after setup planning: 2 December 2026
+
+Documentation commit 5405adc was pushed successfully to existing origin on
+codex/opponent-dependence. It saves the supplied continuation and November
+reserve-breach correction. Automatic approval review initially rejected the
+commit because attachment authorization was not recognized; the user directly
+reconfirmed "commit and push", after which commit and push succeeded. Initial
+sandbox staging failed index.lock permission; elevated narrow staging succeeded.
+Documentation copy comparison, diff/staged whitespace and staged scope passed.
+
+Actual gpt-6-astra completed narrow read-only setup/loader planning. No Luna
+agent was launched, no source/test file changed, and no tests or measurements
+ran. Both existing interpreters report Python 3.12.14. Usage readings this turn:
+97/99, 79/96, 62/93, then 43/90 remaining (five-hour/weekly). Consumption was
+rapid, so stop before implementation to retain review/verification/push headroom.
+No reset credits used. Planning agent finished; no experiment was launched.
+
+Concrete next slice: cooperative setup boundaries in both calibration runners.
+Consider bounding implementation to monolithic setup first, with loader-internal
+progress in a separate subsequent slice. Use additive stage attempted/completed
+progress: select stage, precheck, increment attempted, perform operation, increment
+completed, postcheck. Never postcheck in finally or replace an operation error.
+Assign opened table to original_table BEFORE postcheck, ensuring cleanup once.
+Cover manifest loading/validation, development loading, acquisition/hash checks,
+table opening, board construction and checkpoint loading; explicitly state any
+imports/configuration/provenance coverage excluded. Preserve operation order,
+scientific defaults and existing exclusive timing/error/write contracts.
+
+For loader-internal work, optional keyword-only callbacks default to None; preserve
+all validations, exact 2000 rows, stable ordering and hash results. Row completion
+means all checks and indexed append succeeded. No per-row persistence cadence.
+Real runner regressions must test already-expired setup, post-acquisition stop,
+post-open cleanup, operation errors after expiry with secondary cleanup/write
+failures, and actual-loader first/final-row partial counters. Test callback-disabled
+versus enabled equivalence; retain labeling/encoding and timing regressions.
+Root must independently assess completeness, then actual Astra review and required
+full checks before committing implementation. This is a plan, not implemented work
+or whole-runner approval. Resume with fresh usage and current Git/process state;
+follow docs/research/new-chat-handover-20261202.md and its required context.
+
+Pilot and final labels untouched. No calibration, resource projection, budget
+freeze or core execution. Trainer internals, provenance, rejection/pairing/timing
+coverage and whole-runner review remain prerequisites for measurements. Preserve
+all five protected documents and TWO FULL reporting days after execution/analysis.
+
 # Continuation and usage-history correction: 2 December 2026
 
 User reports that the 15 November implementation checked 14% five-hour /66%
