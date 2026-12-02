@@ -1,3 +1,31 @@
+# Continuation and usage-history correction: 2 December 2026
+
+User reports that the 15 November implementation checked 14% five-hour /66%
+weekly remaining before finalization, then reached 9%/65% after commit/push.
+The requested 10% reserve was breached. The subsequent documentation request
+read 6%/64%, and made no further file changes or commit. The older checkpoint's
+14% reading is a pre-finalization observation, not the final reading. Preserve
+this correction; opening a new chat does not reset shared account usage.
+
+Current continuation checked usage before repository work: 97% five-hour /99%
+weekly remaining; later 79%/96% during context reading. No reset credits used.
+Date verified 2 December 2026 Europe/London. Starting HEAD e23eaee on
+codex/opponent-dependence matches local origin tracking; existing origin is
+https://github.com/Mamunur02/chess-bot.git. Exactly the five protected document
+changes remain, and all match the 4 November baseline. Pilot/four checkpoints,
+KRvKR development JSONL, acquisition manifest and eight tables match the
+9 November audit. Loader not rerun. No Python/uv process appeared at inspection.
+
+Saved the supplied continuation in docs/research/new-chat-handover-20261202.md.
+Read 13 November handover and all required prior handovers/context, checkpoint
+newest first. No code changes, tests or measurements yet. Documentation checks
+and reviewed commit/push follow; inspect Git for outcome. Next bounded work:
+cooperative setup/development-loader deadlines and progress, preserving original
+errors and cleanup. Whole runner remains UNAPPROVED for measurements; no pilot
+restart, final-label access, complete projection, budget freeze or core execution.
+No replacement external deadline; reserve TWO FULL reporting/reproducibility
+days AFTER execution AND analysis. Five protected documents stay excluded.
+
 # Reviewed labeling/encoding checkpoint: 15 November 2026
 
 STOP new work for usage reserve. Latest14% five-hour /66% weekly remaining,
