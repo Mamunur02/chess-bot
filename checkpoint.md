@@ -1,3 +1,22 @@
+# Documentation handover after setup planning: 2 December 2026
+
+Read docs/research/new-chat-handover-20261202-continuation.md in full, including
+its retained request and required prior context. Starting HEAD fcd58d5 is pushed
+and matches local origin tracking. New handover preserves full instructions,
+Astra's narrow plan, exact unimplemented scope and the complete gated roadmap.
+User directly requested "Also commit and push" again. Documentation only;
+no source/test changes, new tests, measurements or experiments this turn.
+
+Correction/completion of preceding usage record: VERIFIED post-push remaining
+was 30% five-hour /88% weekly; committed 43/90 was earlier. This documentation
+turn began 27/88. No reset credits used. Five protected document changes remain
+excluded. No Python/uv process appeared at inspection. Whole runner remains
+UNAPPROVED; setup/loader implementation is the next smallest task. No full
+projection, frozen budget, core execution or supported completion date exists.
+Preserve TWO FULL reporting days after execution AND analysis. Validate retained
+request, path references, protected hashes and whitespace before commit/push;
+inspect Git log/status for the resulting handover commit. No background work.
+
 # Early usage checkpoint after setup planning: 2 December 2026
 
 Documentation commit 5405adc was pushed successfully to existing origin on
