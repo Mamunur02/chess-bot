@@ -1,3 +1,24 @@
+# Documentation handover: 9 December 2026
+
+Read docs/research/new-chat-handover-20261209.md IN FULL, then its required
+prior context. Starting HEADd42266d is pushed and matches local origin tracking.
+New handover records completed monolithic setup boundaries, exact verification,
+remaining loader/trainer/provenance/test/whole-runner gates and complete roadmap.
+User explicitly requested a continuation prompt, roadmap overview and commit/push.
+Documentation only this turn: no source/test changes, experiments or code tests.
+
+VERIFIED post-implementation-push usage was58% five-hour /71% weekly remaining;
+committed68/73 was earlier. This documentation request began53/71. The8 December
+reserve breach to0/79 remains explicitly preserved. No reset credits used.
+Five protected documents remain excluded; no Python/uv process appeared at
+inspection. Whole runner remains UNAPPROVED for measurements. No calibration,
+complete projection, budget freeze, core execution or supported completion date.
+Preserve TWO FULL reporting/reproducibility days AFTER execution AND analysis.
+Validate handover references, protected/pilot hashes, whitespace and staged scope
+before commit/push; inspect actual Git log/status for the resulting commit.
+No background work is implied. Next smallest task: loader-internal cooperative
+callbacks/progress with real-runner tests, as specified in the new handover.
+
 # Verified setup deadline slice: 9 December 2026
 
 The8 December session breached the required10% usage reserve: readings were
