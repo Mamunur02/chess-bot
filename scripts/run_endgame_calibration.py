@@ -16,7 +16,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import chess
 import chess.syzygy
@@ -128,6 +128,34 @@ def _sha256(data: bytes) -> str:
 
 def _deadline(start: float, seconds: float) -> Callable[[], bool]:
     return lambda: time.perf_counter() - start >= seconds
+
+
+def _setup_operation(
+    progress: dict[str, Any],
+    deadline: Callable[[], bool],
+    stage: str,
+    operation: Callable[[], Any],
+) -> Any:
+    """Run one bounded setup stage and record its in-memory progress.
+
+    Imports, configuration, and provenance work remain outside these checks.
+    Progress counts operation batches, not records. Each operation is
+    monolithic and may overshoot the deadline; loader-internal work is not
+    interrupted and no per-row durable progress is written here.
+    """
+    progress["active_stage"] = stage
+    entry = progress["stages"].setdefault(
+        stage, {"attempted": 0, "completed": 0, "total": 1}
+    )
+    if deadline():
+        raise TimeoutError(f"calibration deadline exceeded during setup: {stage}")
+    entry["attempted"] += 1
+    value = operation()
+    entry["completed"] += 1
+    if deadline():
+        raise TimeoutError(f"calibration deadline exceeded during setup: {stage}")
+    progress["active_stage"] = None
+    return value
 
 
 def _atomic_json(path: Path, value: object) -> None:
@@ -466,6 +494,8 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
     started = time.perf_counter()
     deadline = _deadline(started, args.deadline_seconds)
     output: dict[str, Any] = {"mode": "evaluation", "status": "running", "items": []}
+    setup_progress: dict[str, Any] = {"stages": {}, "active_stage": None}
+    output["setup_progress"] = setup_progress
     out_path = args.output_dir / "calibration.json"
     table = None
     original_table = None
@@ -477,54 +507,86 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
         timing.switch("setup")
         pilot = _pilot_module()
         pilot_path = args.pilot_dir / "pilot.json"
-        pilot_manifest = json.loads(pilot_path.read_text(encoding="utf-8"))
-        if pilot_manifest.get("status") != "complete":
-            raise ValueError("pilot manifest is not complete")
-        rows, data_hash = pilot._load_development(args.development_dir)
-        dev = pilot_manifest.get("development", {})
-        if (
-            dev.get("jsonl_sha256") != data_hash
-            or dev.get("verified_seed") != pilot.DEV_SEED
-        ):
-            raise ValueError(
-                "development data does not match the verified pilot partition"
+        def read_manifest() -> dict[str, Any]:
+            manifest = cast(
+                dict[str, Any], json.loads(pilot_path.read_text(encoding="utf-8"))
             )
+            if manifest.get("status") != "complete":
+                raise ValueError("pilot manifest is not complete")
+            return manifest
+
+        pilot_manifest = _setup_operation(
+            setup_progress, deadline, "manifest_read_validation", read_manifest
+        )
+        def load_development() -> tuple[list[dict[str, Any]], str]:
+            loaded_rows, loaded_hash = pilot._load_development(args.development_dir)
+            dev_info = pilot_manifest.get("development", {})
+            if (
+                dev_info.get("jsonl_sha256") != loaded_hash
+                or dev_info.get("verified_seed") != pilot.DEV_SEED
+            ):
+                raise ValueError(
+                    "development data does not match the verified pilot partition"
+                )
+            return loaded_rows, loaded_hash
+
+        rows, data_hash = _setup_operation(
+            setup_progress, deadline, "development_load_validation", load_development
+        )
         import torch  # type: ignore[import-not-found]
 
         from chesslab.endgames.neural import BatchPredictor
 
         output["threads"] = _configure_torch(torch)
         timing.switch("model_setup")
-        models = _models(
-            args.pilot_dir,
-            torch,
-            __import__("chesslab.endgames.neural", fromlist=["ValueNetwork"]),
-            pilot_manifest,
+        models = _setup_operation(
+            setup_progress,
+            deadline,
+            "checkpoint_model_load",
+            lambda: _models(
+                args.pilot_dir,
+                torch,
+                __import__("chesslab.endgames.neural", fromlist=["ValueNetwork"]),
+                pilot_manifest,
+            ),
         )
-        if deadline():
-            raise TimeoutError(
-                "calibration deadline exceeded while loading checkpoints"
-            )
         timing.switch("reporting")
         provenance = _provenance(Path(__file__).resolve().parents[1], args.output_dir)
         timing.switch("setup")
-        acquisition = pilot.verify_acquisition_manifest(
-            args.acquisition_manifest, args.tablebase_dir
-        )
-        acquisition_hash = _sha256(args.acquisition_manifest.read_bytes())
-        if pilot_manifest.get(
-            "acquisition_manifest_sha256"
-        ) != acquisition_hash or pilot_manifest.get("table_hashes") != acquisition.get(
-            "table_sha256"
-        ):
-            raise ValueError(
-                "tablebase acquisition provenance does not match the pilot"
+        def verify_acquisition() -> tuple[dict[str, Any], str]:
+            verified = pilot.verify_acquisition_manifest(
+                args.acquisition_manifest, args.tablebase_dir
             )
-        original_table = chess.syzygy.open_tablebase(str(args.tablebase_dir))
+            digest = _sha256(args.acquisition_manifest.read_bytes())
+            if pilot_manifest.get(
+                "acquisition_manifest_sha256"
+            ) != digest or pilot_manifest.get("table_hashes") != verified.get(
+                "table_sha256"
+            ):
+                raise ValueError(
+                    "tablebase acquisition provenance does not match the pilot"
+                )
+            return verified, digest
+
+        acquisition, acquisition_hash = _setup_operation(
+            setup_progress, deadline, "acquisition_hash_validation", verify_acquisition
+        )
+
+        def open_table() -> Any:
+            nonlocal original_table
+            original_table = chess.syzygy.open_tablebase(str(args.tablebase_dir))
+            return original_table
+
+        _setup_operation(setup_progress, deadline, "table_open", open_table)
         table_work = _TimedTablebase(original_table)
         table = table_work
         selected_rows = rows[: args.samples]
-        boards = [chess.Board(str(row["fen"])) for row in selected_rows]
+        boards = _setup_operation(
+            setup_progress,
+            deadline,
+            "board_construction",
+            lambda: [chess.Board(str(row["fen"])) for row in selected_rows],
+        )
         output.update(
             {
                 "mode": "evaluation",
@@ -934,6 +996,8 @@ def run_pretraining(args: argparse.Namespace) -> dict[str, Any]:
     started = time.perf_counter()
     deadline = _deadline(started, args.deadline_seconds)
     result: dict[str, Any] = {"mode": "pretraining", "status": "running", "scales": []}
+    setup_progress: dict[str, Any] = {"stages": {}, "active_stage": None}
+    result["setup_progress"] = setup_progress
     out_path = args.output_dir / "calibration.json"
     table = None
     original_table = None
@@ -942,35 +1006,66 @@ def run_pretraining(args: argparse.Namespace) -> dict[str, Any]:
     try:
         _persist_or_attach(out_path, result, None, timing)
         pilot = _pilot_module()
-        rows, data_hash = pilot._load_development(args.development_dir)
-        pilot_manifest = json.loads(
-            (args.pilot_dir / "pilot.json").read_text(encoding="utf-8")
+        def load_development() -> tuple[list[dict[str, Any]], str]:
+            rows_value, hash_value = pilot._load_development(args.development_dir)
+            return cast(list[dict[str, Any]], rows_value), cast(str, hash_value)
+
+        rows, data_hash = _setup_operation(
+            setup_progress, deadline, "development_load", load_development
         )
-        dev = pilot_manifest.get("development", {})
-        if (
-            dev.get("jsonl_sha256") != data_hash
-            or dev.get("verified_seed") != pilot.DEV_SEED
-        ):
-            raise ValueError(
-                "development data does not match the verified pilot partition"
+
+        def read_manifest() -> dict[str, Any]:
+            manifest = cast(
+                dict[str, Any],
+                json.loads(
+                    (args.pilot_dir / "pilot.json").read_text(encoding="utf-8")
+                ),
             )
+            dev_info = manifest.get("development", {})
+            if (
+                dev_info.get("jsonl_sha256") != data_hash
+                or dev_info.get("verified_seed") != pilot.DEV_SEED
+            ):
+                raise ValueError(
+                    "development data does not match the verified pilot partition"
+                )
+            return manifest
+
+        pilot_manifest = _setup_operation(
+            setup_progress,
+            deadline,
+            "manifest_read_validation",
+            read_manifest,
+        )
         import torch
 
         from chesslab.endgames.neural import PretrainingConfig, ValueNetwork, pretrain
 
-        acquisition = pilot.verify_acquisition_manifest(
-            args.acquisition_manifest, args.tablebase_dir
-        )
-        acquisition_hash = _sha256(args.acquisition_manifest.read_bytes())
-        if pilot_manifest.get(
-            "acquisition_manifest_sha256"
-        ) != acquisition_hash or pilot_manifest.get("table_hashes") != acquisition.get(
-            "table_sha256"
-        ):
-            raise ValueError(
-                "tablebase acquisition provenance does not match the pilot"
+        def verify_acquisition() -> tuple[dict[str, Any], str]:
+            verified = pilot.verify_acquisition_manifest(
+                args.acquisition_manifest, args.tablebase_dir
             )
-        original_table = chess.syzygy.open_tablebase(str(args.tablebase_dir))
+            digest = _sha256(args.acquisition_manifest.read_bytes())
+            if pilot_manifest.get(
+                "acquisition_manifest_sha256"
+            ) != digest or pilot_manifest.get("table_hashes") != verified.get(
+                "table_sha256"
+            ):
+                raise ValueError(
+                    "tablebase acquisition provenance does not match the pilot"
+                )
+            return verified, digest
+
+        acquisition, acquisition_hash = _setup_operation(
+            setup_progress, deadline, "acquisition_hash_validation", verify_acquisition
+        )
+
+        def open_table() -> Any:
+            nonlocal original_table
+            original_table = chess.syzygy.open_tablebase(str(args.tablebase_dir))
+            return original_table
+
+        _setup_operation(setup_progress, deadline, "table_open", open_table)
         table_work = _TimedTablebase(original_table)
         table = table_work
         result.update(
@@ -989,7 +1084,12 @@ def run_pretraining(args: argparse.Namespace) -> dict[str, Any]:
             Path(__file__).resolve().parents[1], args.output_dir
         )
         timing.switch("setup")
-        boards = [chess.Board(str(row["fen"])) for row in rows]
+        boards = _setup_operation(
+            setup_progress,
+            deadline,
+            "board_construction",
+            lambda: [chess.Board(str(row["fen"])) for row in rows],
+        )
         labels = []
         preparation_progress: dict[str, Any] = {
             "labeling": {"attempted": 0, "completed": 0, "total": len(boards)},

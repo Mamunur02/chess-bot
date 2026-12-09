@@ -1,3 +1,86 @@
+# Verified setup deadline slice: 9 December 2026
+
+The8 December session breached the required10% usage reserve: readings were
+91/93 initially,80/91,61/88,42/85,33/84,21/82, then0/79 remaining
+(five-hour/weekly). Luna was interrupted at21%; Astra completed narrow review,
+but finalization still exhausted the window. No reset credits used. This is a
+breach, not a safe stop. Do not launch review/finalization with such low headroom.
+On9 December the user resumed; fresh usage was83/75, then68/73 after checks.
+No agents or Python/uv processes appeared at resume. Prior test session handles
+were unavailable, so their final outcomes are UNKNOWN, not claimed as passes.
+
+Completed ONLY monolithic setup boundaries in both calibration runners:
+manifest read/existing validation, development load/matching, acquisition/hash
+checks, table opening, board construction and evaluation checkpoint loading.
+setup_progress counts attempted/completed operation BATCHES (total1), not rows
+or individual models. Stage selection precedes precheck; successful completion
+is counted before postcheck. Original operation errors escape without postcheck.
+Opened table ownership is installed before postcheck, preserving single cleanup.
+Existing order, scientific settings, exclusive timing and final-write contracts
+are preserved. Imports/configuration/provenance remain outside these checks;
+monolithic operations can overshoot. No new per-row durable persistence cadence.
+
+Actual gpt-6-luna implemented; root corrected count units and zero-attempt stage
+records, repaired the impossible pre-open cleanup test and interrupted Luna for
+usage. Actual gpt-6-astra read-only review found no blockers and approved ONLY
+this slice subject to checks; it ran no tests. Root fixed two older tests whose
+deadlines depended on check-call counts, replacing them with operation-set flags,
+and added exact successful-stage/persisted-progress assertions on9 December.
+New real-runner regressions cover already-expired setup, post-acquisition stop,
+post-open cleanup and board-construction ValueError/KeyboardInterrupt despite
+expiry plus secondary cleanup/final-write failures. Existing row/timing tests pass.
+
+Observed final checks on9 December, exit0 each:
+- Full default538 passed10 skipped20.34s (elevated Windows UCI),
+  artifacts/pytest-setup-full-20261209; log artifacts/setup-full-20261209.log.
+- Optional neural/interaction/targets/pilot/evaluation/calibration180 passed28.21s,
+  artifacts/pytest-setup-neural-20261209; log artifacts/setup-neural-20261209.log.
+- Ruff check . passed; combined mypy src plus pilot/calibration passed50 files.
+- Protected five documents and all15 research-artifact hashes match baselines;
+  development loader not rerun. Diff whitespace passed.
+Tests overlapped for verification; durations are NOT calibration measurements.
+Preserved failures8 December: focused2 failed87 passed5 skipped11.30s due to
+old deadline-call-count fixtures (artifacts/pytest-setup-root-20261208), fixed;
+Ruff found one long line, fixed. Initial full-suite outcomes were not recovered.
+
+Starting HEAD3a876e9, branch codex/opponent-dependence, existing origin unchanged.
+Only scripts/run_endgame_calibration.py, tests/test_endgame_calibration.py and
+checkpoint.md belong in this reviewed commit. All five preexisting documents
+remain excluded. Backups: artifacts/calibration-repair-20261208/, including
+interrupted tests. Commit/push follows; inspect actual Git log/status for outcome.
+
+Next smallest task: loader-internal cooperative callbacks/progress, default None,
+preserving exact2000-row validation, canonical ownership/duplicates/stable sort/
+returned hash. Real runner tests must exercise actual loader first/final-row
+expiry, truthful counts, no downstream acquisition, callback-disabled equivalence
+and validation-error authority. Then trainer tensor/batch boundaries, complete
+provenance and remaining hash/pairing/timing regressions; WHOLE-RUNNER review still
+required BEFORE isolated development evaluation/full-size timing surrogate.
+No experiments, pilot restart, final-label access, resource projection, budget
+freeze or core execution. Whole runner remains UNAPPROVED for measurements.
+No supported completion date; preserve TWO FULL reporting/reproducibility days
+AFTER execution AND analysis. Read the2 December continuation for unchanged
+scientific gates/roadmap; resume with usage FIRST and current Git/process state.
+
+# Active setup deadline slice: 8 December 2026
+
+Usage checked FIRST: 91% five-hour /93% weekly remaining; later80/91 and61/88.
+No reset credits used. Starting HEAD3a876e9 matches origin tracking on
+codex/opponent-dependence; existing remote is unchanged. Required handovers and
+context recovered. Five protected documents match the4 November baseline;
+pilot manifest/four checkpoints, development JSONL, acquisition and eight tables
+match the9 November audit. Loader not rerun. No Python/uv process appeared.
+Both interpreters launch as Python3.12.14. Backups before edits:
+artifacts/calibration-repair-20261208/{runner,tests}.before.py.txt.
+
+Actual gpt-6-luna is implementing ONLY monolithic setup deadline boundaries and
+in-memory attempted/completed progress in calibration runners and real runner
+regressions. Loader internals/trainer/provenance remain separate work. Sequential
+actual Astra review and root verification are required before commit. Inspect
+actual files/agents/checks on resume; this active entry is not completion evidence.
+No experiments, pilot restart, final-label access, projection or budget freeze.
+Whole runner remains UNAPPROVED for measurements. No replacement external deadline;
+preserve TWO FULL reporting/reproducibility days AFTER execution AND analysis.
 # Documentation handover after setup planning: 2 December 2026
 
 Read docs/research/new-chat-handover-20261202-continuation.md in full, including

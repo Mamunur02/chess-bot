@@ -496,6 +496,159 @@ def runner_setup(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("mode", ["evaluation", "pretraining"])
+def test_expired_setup_deadline_stops_before_loader_work(
+    runner_setup, monkeypatch, mode
+):
+    args, table, _, _ = runner_setup
+    pilot = calibration._pilot_module()
+    original_loader = pilot._load_development
+    loads = 0
+
+    def load(_):
+        nonlocal loads
+        loads += 1
+        return original_loader(_)
+
+    monkeypatch.setattr(pilot, "_load_development", load)
+    monkeypatch.setattr(calibration, "_pilot_module", lambda: pilot)
+    monkeypatch.setattr(calibration, "_deadline", lambda *_: lambda: True)
+    result = getattr(calibration, f"run_{mode}")(args)
+    assert result["status"] == "deadline"
+    assert loads == 0
+    assert result["setup_progress"] == {
+        "active_stage": "manifest_read_validation"
+        if mode == "evaluation"
+        else "development_load",
+        "stages": {
+            (
+                "manifest_read_validation"
+                if mode == "evaluation"
+                else "development_load"
+            ): {"attempted": 0, "completed": 0, "total": 1}
+        },
+    }
+    assert table.closed == 0
+
+
+@pytest.mark.parametrize("mode", ["evaluation", "pretraining"])
+def test_setup_deadline_after_acquisition_does_not_open_table(
+    runner_setup, monkeypatch, mode
+):
+    args, table, _, _ = runner_setup
+    opens = 0
+    pilot = calibration._pilot_module()
+    original_verify = pilot.verify_acquisition_manifest
+
+    def verify(*verify_args):
+        nonlocal expired
+        value = original_verify(*verify_args)
+        expired = True
+        return value
+
+    expired = False
+    monkeypatch.setattr(pilot, "verify_acquisition_manifest", verify)
+    monkeypatch.setattr(calibration, "_pilot_module", lambda: pilot)
+
+    def deadline():
+        return expired
+
+    def open_table(_):
+        nonlocal opens
+        opens += 1
+        return table
+
+    monkeypatch.setattr(calibration, "_deadline", lambda *_: deadline)
+    monkeypatch.setattr(calibration.chess.syzygy, "open_tablebase", open_table)
+    result = getattr(calibration, f"run_{mode}")(args)
+    assert result["status"] == "deadline"
+    assert result["setup_progress"]["active_stage"] == "acquisition_hash_validation"
+    assert result["setup_progress"]["stages"]["acquisition_hash_validation"] == {
+        "attempted": 1, "completed": 1, "total": 1
+    }
+    assert opens == table.closed == 0
+
+
+@pytest.mark.parametrize("mode", ["evaluation", "pretraining"])
+def test_setup_deadline_after_open_closes_original_table_once(
+    runner_setup, monkeypatch, mode
+):
+    args, table, _, _ = runner_setup
+    expired = False
+    open_table = calibration.chess.syzygy.open_tablebase
+
+    def expire_after_open(path):
+        nonlocal expired
+        value = open_table(path)
+        expired = True
+        return value
+
+    def deadline():
+        return expired
+
+    monkeypatch.setattr(calibration, "_deadline", lambda *_: deadline)
+    monkeypatch.setattr(calibration.chess.syzygy, "open_tablebase", expire_after_open)
+    result = getattr(calibration, f"run_{mode}")(args)
+    assert result["status"] == "deadline"
+    assert result["setup_progress"]["active_stage"] == "table_open"
+    assert result["setup_progress"]["stages"]["table_open"] == {
+        "attempted": 1, "completed": 1, "total": 1
+    }
+    assert table.closed == 1
+
+
+@pytest.mark.parametrize("mode", ["evaluation", "pretraining"])
+@pytest.mark.parametrize("error_kind", [ValueError, KeyboardInterrupt])
+def test_setup_operation_error_survives_expiry_cleanup_and_final_write(
+    runner_setup, monkeypatch, mode, error_kind
+):
+    args, table, _, _ = runner_setup
+    original = error_kind("setup operation failed")
+    cleanup = RuntimeError("close failed")
+    persistence = OSError("final write failed")
+    expired = False
+
+    def deadline():
+        return expired
+
+    monkeypatch.setattr(calibration, "_deadline", lambda *_: deadline)
+    pilot = calibration._pilot_module()
+    monkeypatch.setattr(calibration, "_pilot_module", lambda: pilot)
+
+    def fail_board(*_args, **_kwargs):
+        nonlocal expired
+        expired = True
+        raise original
+
+    monkeypatch.setattr(calibration.chess, "Board", fail_board)
+    stage = "board_construction"
+
+    def close():
+        table.closed += 1
+        raise cleanup
+
+    table.close = close
+    atomic = calibration._atomic_json
+
+    def write(path, value):
+        if value.get("wall_time", {}).get("boundary") == "pre-final-write":
+            raise persistence
+        atomic(path, value)
+
+    monkeypatch.setattr(calibration, "_atomic_json", write)
+    with pytest.raises(error_kind) as raised:
+        getattr(calibration, f"run_{mode}")(args)
+    assert raised.value is original
+    assert original.cleanup_error is cleanup
+    assert original.persistence_error is persistence
+    progress = original.partial_manifest["setup_progress"]
+    assert progress["active_stage"] == stage
+    assert progress["stages"][stage] == {
+        "attempted": 1, "completed": 0, "total": 1
+    }
+    assert table.closed == 1
+
+
+@pytest.mark.parametrize("mode", ["evaluation", "pretraining"])
 @pytest.mark.parametrize("phase", ["initial", "progress", "final"])
 def test_runner_manifest_write_failures(runner_setup, monkeypatch, mode, phase):
     args, table, _, _ = runner_setup
@@ -701,21 +854,22 @@ def test_evaluation_deadline_between_prediction_and_choice_keeps_prediction(
 ):
     args, table, _, _ = runner_setup
     _finish_latency(monkeypatch)
-    checks = 0
+    expired = False
 
     def deadline():
-        nonlocal checks
-        checks += 1
-        return checks == 8  # Setup, warmup, three samples, model, item, then choice.
+        return expired
+
+    def predict(boards, predictor, *_):
+        nonlocal expired
+        predictor(boards, boards[0].turn)
+        expired = True
+        return SimpleNamespace(mse=0.25)
 
     monkeypatch.setattr(calibration, "_deadline", lambda *_: deadline)
     monkeypatch.setattr(
         calibration.evaluation,
         "evaluate_predictions",
-        lambda boards, predictor, *_: (
-            predictor(boards, boards[0].turn),
-            SimpleNamespace(mse=0.25),
-        )[1],
+        predict,
     )
     choice_calls = []
     monkeypatch.setattr(
@@ -814,17 +968,22 @@ def test_warmup_deadline_keeps_partial_warmup_and_work_snapshot(
 ):
     args, _, _, _ = runner_setup
     args.samples = 2
+    expired = False
+
+    def select(board, learner, predictor, *_args):
+        nonlocal expired
+        value = predictor([board], learner)
+        expired = True
+        return value
+
     monkeypatch.setattr(
         calibration,
         "select_learner_move",
-        lambda board, learner, predictor, *_args: predictor([board], learner),
+        select,
     )
-    checks = 0
 
     def deadline():
-        nonlocal checks
-        checks += 1
-        return checks == 3  # Initial checkpoint check then between warmup attempts.
+        return expired
 
     monkeypatch.setattr(calibration, "_deadline", lambda *_: deadline)
     result = calibration.run_evaluation(args)
@@ -977,6 +1136,21 @@ def test_runner_wall_time_ledger_separates_phases_and_final_write(
     saved = json.loads((args.output_dir / "calibration.json").read_text())
     disk = saved["wall_time"]
     returned = result["wall_time"]
+    stages = {
+        "manifest_read_validation", "acquisition_hash_validation",
+        "table_open", "board_construction",
+    }
+    stages.update(
+        {"development_load_validation", "checkpoint_model_load"}
+        if mode == "evaluation" else {"development_load"}
+    )
+    assert result["setup_progress"] == saved["setup_progress"] == {
+        "active_stage": None,
+        "stages": {
+            stage: {"attempted": 1, "completed": 1, "total": 1}
+            for stage in stages
+        },
+    }
     assert disk["schema_version"] == returned["schema_version"] == 2
     assert disk["boundary"] == "pre-final-write"
     assert disk["final_write_included"] is False
